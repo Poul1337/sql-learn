@@ -1,117 +1,113 @@
 # sql-learn
 
-Projekt do nauki **SQL** na lokalnej bazie **PostgreSQL 16**. Zawiera gotowy schemat (blog: użytkownicy, posty, komentarze, kategorie, tagi) oraz skrypt **seed** generujący przykładowe dane przez Node.js (`pg` + Faker).
+A small project for learning **SQL** against a local **PostgreSQL 16** database. It ships with a ready-made schema (blog-style: users, posts, comments, categories, tags) and a **seed** script that loads sample data from Node.js (`pg` + Faker).
 
-## Wymagania
+## Requirements
 
-- [Docker](https://docs.docker.com/get-docker/) i Docker Compose (plugin `docker compose` lub starszy `docker-compose`)
-- [Node.js](https://nodejs.org/) (LTS, np. 20+) i npm
+- [Docker](https://docs.docker.com/get-docker/) and Docker Compose (`docker compose` plugin or legacy `docker-compose`)
+- [Node.js](https://nodejs.org/) (LTS, e.g. 20+) and npm
 
-## Szybki start
+## Quick start
 
-### 1. Uruchom PostgreSQL
+### 1. Start PostgreSQL
 
-W katalogu projektu:
+From the project directory:
 
 ```bash
 docker compose up -d
 ```
 
-Kontener nasłuchuje na **`localhost:5432`**. Dane trzymane są w wolumenie Dockera (`postgres_data`), więc przetrwają restart kontenera.
+The container listens on **`localhost:5432`**. Data is stored in a Docker volume (`postgres_data`), so it survives container restarts.
 
-### 2. Zainstaluj zależności Node
+### 2. Install Node dependencies
 
 ```bash
 npm install
 ```
 
-### 3. (Opcjonalnie) Wypełnij bazę przykładowymi danymi
+### 3. (Optional) Load sample data
 
 ```bash
 node seed.js
 ```
 
-Skrypt łączy się z bazą i wstawia m.in. użytkowników, kategorie, tagi, posty, komentarze oraz powiązania post–tag. Uruchom go **po** pierwszym poprawnym starcie bazy (gdy `init.sql` już się wykonał — patrz niżej).
+The script connects to the database and inserts users, categories, tags, posts, comments, and post–tag links. Run it **after** the database has started successfully for the first time (once `init.sql` has run — see below).
 
-## Dane logowania do bazy
+## Database credentials
 
-| Parametr   | Wartość     |
-| ---------- | ----------- |
-| Host       | `localhost` |
-| Port       | `5432`      |
-| Użytkownik | `admin`     |
-| Hasło      | `secret`    |
-| Baza       | `sql_learn` |
+| Setting  | Value       |
+| -------- | ----------- |
+| Host     | `localhost` |
+| Port     | `5432`      |
+| User     | `admin`     |
+| Password | `secret`    |
+| Database | `sql_learn` |
 
-**Connection string (np. dla `seed.js` lub klientów GUI):**
+**Connection string** (for `seed.js`, GUI clients, etc.):
 
 ```text
 postgresql://admin:secret@localhost:5432/sql_learn
 ```
 
-## Schemat (`init.sql`)
+## Schema (`init.sql`)
 
-Tabele i relacje:
+Tables and relationships:
 
-- **users** — użytkownicy
-- **categories** — kategorie postów
-- **tags** — tagi
-- **posts** — posty (`user_id`, `category_id`)
-- **comments** — komentarze do postów
-- **post_tags** — powiązanie wiele-do-wielu post ↔ tag
+- **users** — application users
+- **categories** — post categories
+- **tags** — tags
+- **posts** — posts (`user_id`, `category_id`)
+- **comments** — comments on posts
+- **post_tags** — many-to-many between posts and tags
 
-Plik `init.sql` jest montowany do kontenera jako skrypt startowy Postgresa i wykonuje się **tylko przy pierwszej inicjalizacji** pustego katalogu danych w wolumenie.
+`init.sql` is mounted into the container as a Postgres init script and runs **only on first initialization** of an empty data directory in the volume.
 
-## Przydatne komendy Dockera
+## Useful Docker commands
 
-Zatrzymanie kontenera:
+Stop the container:
 
 ```bash
 docker compose down
 ```
 
-**Reset bazy od zera** (usuwa wolumen z danymi — stracisz zawartość bazy; przy następnym `up` znowu wykona się `init.sql`):
+**Full database reset** (removes the data volume — you will lose all data; the next `up` runs `init.sql` again):
 
 ```bash
 docker compose down -v
 docker compose up -d
 ```
 
-Logi Postgresa:
+Postgres logs:
 
 ```bash
 docker compose logs -f db
 ```
 
-## Łączenie z konsoli (`psql`)
+## Connect from the shell (`psql`)
 
-Jeśli masz zainstalowany klient `psql`:
+If you have the `psql` client installed:
 
 ```bash
 psql postgresql://admin:secret@localhost:5432/sql_learn
 ```
 
-Przykładowe zapytanie:
+Example query:
 
 ```sql
 SELECT COUNT(*) FROM posts;
 ```
 
-## Struktura repozytorium
+## Repository layout
 
-| Plik / katalog   | Opis                                      |
-| ---------------- | ----------------------------------------- |
-| `docker-compose.yml` | Postgres 16, port 5432, wolumen danych |
-| `init.sql`       | Tworzenie tabel przy pierwszym starcie    |
-| `seed.js`        | Generowanie danych testowych (Node + `pg`) |
-| `package.json`   | Zależności: `pg`, `@faker-js/faker`       |
+| Path                 | Description                                      |
+| -------------------- | ------------------------------------------------ |
+| `docker-compose.yml` | Postgres 16, port 5432, persistent volume        |
+| `init.sql`           | Creates tables on first-time volume init         |
+| `seed.js`            | Generates test data (Node + `pg`)               |
+| `package.json`       | Dependencies: `pg`, `@faker-js/faker`           |
 
-## Rozwiązywanie problemów
+## Troubleshooting
 
-- **Port 5432 zajęty** — zatrzymaj inny Postgres na hoście albo zmień mapowanie portu w `docker-compose.yml` (np. `5433:5432`) i wtedy w connection stringu użyj `localhost:5433`.
-- **`init.sql` się nie wykonał** — zwykle baza była już wcześniej zainicjalizowana na tym samym wolumenie. Użyj `docker compose down -v` i ponownie `up -d` (uwaga: kasuje dane).
-- **Błąd połączenia z `seed.js`** — upewnij się, że kontener działa (`docker compose ps`) i że nie zmieniłeś hasła/użytkownika w compose bez aktualizacji `seed.js`.
-
-## Licencja
-
-ISC (zgodnie z `package.json`).
+- **Port 5432 already in use** — stop another Postgres on the host or change the port mapping in `docker-compose.yml` (e.g. `5433:5432`) and use `localhost:5433` in your connection string.
+- **`init.sql` did not run** — the cluster was probably already initialized on the same volume. Run `docker compose down -v` then `up -d` again (this deletes data).
+- **`seed.js` connection errors** — ensure the container is running (`docker compose ps`) and that credentials in Compose match those in `seed.js` if you changed them.
